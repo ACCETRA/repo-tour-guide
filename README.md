@@ -281,6 +281,6 @@ Built during a hackathon to improve developer onboarding through AI-powered repo
 
 If this project helped you, consider giving it a star.
 
-[![GitHub stars](https://img.shields.io/github/stars/yourusername/tour-guide?style=social)](https://github.com/yourusername/tour-guide/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/yourusername/tour-guide?style=social)]([https://github.com/ACCETRA/Hackathon-Build-week](https://github.com/ACCETRA/Hackathon-Build-week)/stargazers)
 
 </div>
