@@ -195,7 +195,7 @@ TourGuide/
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/yourusername/tour-guide.git
+git clone https://github.com/ACCETRA/Hackathon-Build-week.git
 ```
 
 **2. Navigate into the project**
