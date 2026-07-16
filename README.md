@@ -21,7 +21,6 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Graphify](#graphify)
 - [Dashboard](#dashboard)
@@ -80,16 +79,6 @@ Instead of manually clicking through hundreds of files, Tour Guide analyzes your
 <td><strong>Repository Explorer</strong><br/>Browse the full file tree without leaving the dashboard.</td>
 </tr>
 </table>
-
----
-
-## Screenshots
-
-> Replace these placeholders with real screenshots.
-
-| Dashboard | Graphify | Analysis |
-|---|---|---|
-| `screenshots/dashboard.png` | `screenshots/graphify.png` | `screenshots/analysis.png` |
 
 ---
 
