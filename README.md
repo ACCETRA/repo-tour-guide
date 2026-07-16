@@ -21,7 +21,6 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Graphify](#graphify)
 - [Dashboard](#dashboard)
@@ -80,16 +79,6 @@ Instead of manually clicking through hundreds of files, Tour Guide analyzes your
 <td><strong>Repository Explorer</strong><br/>Browse the full file tree without leaving the dashboard.</td>
 </tr>
 </table>
-
----
-
-## Screenshots
-
-> Replace these placeholders with real screenshots.
-
-| Dashboard | Graphify | Analysis |
-|---|---|---|
-| `screenshots/dashboard.png` | `screenshots/graphify.png` | `screenshots/analysis.png` |
 
 ---
 
@@ -206,7 +195,7 @@ TourGuide/
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/yourusername/tour-guide.git
+git clone https://github.com/ACCETRA/Hackathon-Build-week.git
 ```
 
 **2. Navigate into the project**
@@ -292,6 +281,5 @@ Built during a hackathon to improve developer onboarding through AI-powered repo
 
 If this project helped you, consider giving it a star.
 
-[![GitHub stars](https://img.shields.io/github/stars/yourusername/tour-guide?style=social)](https://github.com/yourusername/tour-guide/stargazers)
-
+[![GitHub stars](https://img.shields.io/github/stars/ACCETRA/Hackathon-Build-week?style=social)](https://github.com/ACCETRA/Hackathon-Build-week/stargazers)
 </div>
