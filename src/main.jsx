@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -67,6 +67,132 @@ function Icon({ children }) {
   return <span className="icon" aria-hidden="true">{children}</span>;
 }
 
+function SplashScreen() {
+  return <div className="splash-screen" role="status" aria-label="Repo Tour Guide is loading">
+    <div className="splash-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div className="splash-brand"><img src="/repo-tour-guide-logo.svg" alt="" /><p>REPO TOUR</p><h1>guide</h1><span>Find your way through unfamiliar code.</span></div>
+    <p className="splash-powered">Powered by <strong>OpenAI</strong></p>
+  </div>;
+}
+
+function ProviderSetup({ onReady }) {
+  const [choice, setChoice] = useState(null);
+  const [apiKey, setApiKey] = useState("");
+  const [localModel, setLocalModel] = useState("gpt-oss:20b");
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetch("/api/providers/status")
+      .then((response) => response.json())
+      .then((providerStatus) => {
+        setStatus(providerStatus);
+        setLocalModel(providerStatus.ollama?.model || "gpt-oss:20b");
+      })
+      .catch(() => setStatus(null));
+  }, []);
+
+  async function readResult(response) {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  }
+
+  async function connectOpenAI(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/providers/openai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey })
+      });
+      const result = await readResult(response);
+      if (!response.ok) throw new Error(result.error || "OpenAI authentication failed.");
+      setApiKey("");
+      onReady(result);
+    } catch (connectionError) {
+      setError(connectionError.message || "Unable to authenticate with OpenAI.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function connectLocal() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/providers/ollama", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: localModel })
+      });
+      const result = await readResult(response);
+      if (!response.ok) {
+        const setupError = new Error(result.error || "Local AI setup failed.");
+        setupError.installUrl = result.installUrl;
+        throw setupError;
+      }
+      onReady(result);
+    } catch (connectionError) {
+      setError(connectionError.message || "Unable to configure local AI.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const localReady = status?.ollama?.available;
+  const localModels = status?.ollama?.models || [
+    { id: "gpt-oss:20b", label: "20B", size: "14 GB", memory: "16 GB memory", installed: false },
+    { id: "gpt-oss:120b", label: "120B", size: "65 GB", memory: "80 GB GPU memory", installed: false }
+  ];
+  const selectedModel = localModels.find((model) => model.id === localModel) || localModels[0];
+  const modelReady = Boolean(selectedModel?.installed);
+
+  return <main className="provider-page">
+    <nav className="setup-nav"><a className="brand" href="#setup"><img className="brand-logo" src="/repo-tour-guide-logo.svg" alt="Repo Tour Guide" />repo tour <em>guide</em></a><span>AI SETUP</span></nav>
+    <section className="provider-intro" id="setup">
+      <p className="eyebrow"><span></span> One quick choice before your tour</p>
+      <h1>How should your guide think?</h1>
+      <p>Choose cloud speed with your OpenAI API key, or keep every line of code on this computer with an OpenAI open-weight model.</p>
+    </section>
+    <section className="provider-grid" aria-label="Choose an AI provider">
+      <button className={`provider-card ${choice === "openai" ? "selected" : ""}`} onClick={() => { setChoice("openai"); setError(""); }}>
+        <span className="provider-icon cloud">O</span><span className="provider-copy"><small>CLOUD</small><strong>Use OpenAI API</strong><em>Fast, cost-effective guides using GPT-5.4 nano.</em></span><span className="provider-arrow">→</span>
+      </button>
+      <button className={`provider-card ${choice === "ollama" ? "selected" : ""}`} onClick={() => { setChoice("ollama"); setError(""); }}>
+        <span className="provider-icon local">⌂</span><span className="provider-copy"><small>ON THIS DEVICE</small><strong>Use local OpenAI</strong><em>Choose a 20B or 120B gpt-oss model through Ollama.</em></span><span className="provider-arrow">→</span>
+      </button>
+    </section>
+
+    {choice === "openai" && <form className="provider-config" onSubmit={connectOpenAI}>
+      <div><p className="kicker">OPENAI API</p><h2>Connect your key</h2><p>Your key is authenticated on the server, held only in memory, and never saved to the repository.</p></div>
+      <label><span>API key</span><input type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="sk-…" autoComplete="off" spellCheck="false" required /></label>
+      <div className="config-actions"><button type="button" className="config-back" onClick={() => { setChoice(null); setError(""); }}>Back</button><button className="config-primary" disabled={busy || apiKey.length < 20}>{busy ? "Authenticating…" : "Authenticate & continue"}</button></div>
+    </form>}
+
+    {choice === "ollama" && <div className="provider-config local-config">
+      <div><p className="kicker">LOCAL OPENAI</p><h2>Choose a model weight</h2><p>Start with the smaller model for faster setup. Choose 120B only on a high-memory workstation.</p></div>
+      <div className="local-status"><span className={localReady ? "ready" : "offline"}></span><div><strong>{localReady ? `Ollama ${status.ollama.version || "ready"}` : "Ollama not detected"}</strong><small>{modelReady ? `${localModel} is installed` : `${localModel} will be installed`}</small></div></div>
+      <div className="weight-picker" role="radiogroup" aria-label="Local OpenAI model weight">
+        {localModels.map((model, index) => <button type="button" role="radio" aria-checked={localModel === model.id} className={`weight-option ${localModel === model.id ? "selected" : ""}`} key={model.id} onClick={() => { setLocalModel(model.id); setError(""); }}>
+          <span className="weight-rank">{index === 0 ? "SMALLEST" : "LARGEST"}</span><strong>{model.label}</strong><small>{model.size} download · {model.memory}</small>{model.installed && <em>Installed</em>}
+        </button>)}
+      </div>
+      <p className="weight-note">{modelReady ? `${selectedModel.label} is ready to use.` : `${selectedModel.id} will download through Ollama after you continue.`}</p>
+      {!localReady && <a className="ollama-link" href="https://ollama.com/download" target="_blank" rel="noreferrer">Install Ollama first ↗</a>}
+      <div className="config-actions"><button type="button" className="config-back" onClick={() => { setChoice(null); setError(""); }}>Back</button><button className="config-primary" onClick={connectLocal} disabled={busy}>{busy ? `Installing ${selectedModel.label}…` : modelReady ? `Use ${selectedModel.label} model` : `Install ${selectedModel.label} model`}</button></div>
+    </div>}
+
+    {error && <p className="provider-error" role="alert">{error}</p>}
+    <p className="provider-footnote">You can switch providers later from the top of the guide.</p>
+  </main>;
+}
+
 function displayRepoName(name) {
   if (!name || name.length <= 42) return name;
   return `${name.slice(0, 20)}…${name.slice(-18)}`;
@@ -116,6 +242,8 @@ function Graphify({ connections, fallbackPaths, activePath, onSelect }) {
 
 export function App() {
   const inputRef = useRef(null);
+  const [showSplash, setShowSplash] = useState(true);
+  const [provider, setProvider] = useState(null);
   const [files, setFiles] = useState(demoFiles);
   const [guide, setGuide] = useState(demoGuide);
   const [repoName, setRepoName] = useState("commerce-dashboard");
@@ -131,6 +259,11 @@ export function App() {
   const firstCommand = guide.runCommands[0] || "Check the README";
   const journeyPercent = checkedCriteria.length > 0 ? 100 : isAnalyzing ? 55 : 30;
 
+  useEffect(() => {
+    const splashTimer = window.setTimeout(() => setShowSplash(false), 1900);
+    return () => window.clearTimeout(splashTimer);
+  }, []);
+
   function selectFile(path) {
     if (files.some((file) => file.path === path)) setActivePath(path);
   }
@@ -139,7 +272,7 @@ export function App() {
     setIsAnalyzing(true);
     setNotice("Reading structure and preparing a contributor-safe path…");
     try {
-      const response = await fetch("http://localhost:8787/api/analyze", {
+      const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ repoName, files: files.map(({ path, content }) => ({ path, content })) })
@@ -154,6 +287,21 @@ export function App() {
       setNotice(error.message || "Live analysis needs the local API server. The interactive preview remains available.");
     } finally {
       setIsAnalyzing(false);
+    }
+  }
+
+  function handleProviderReady(configuration) {
+    setProvider(configuration);
+    setNotice(configuration.provider === "ollama"
+      ? `${configuration.model} is ready locally. Your source stays on this device.`
+      : `${configuration.model} is authenticated and ready through the OpenAI API.`);
+  }
+
+  async function changeProvider() {
+    try {
+      await fetch("/api/providers/reset", { method: "POST" });
+    } finally {
+      setProvider(null);
     }
   }
 
@@ -201,11 +349,16 @@ export function App() {
     }
   }
 
+  if (showSplash) return <SplashScreen />;
+  if (!provider) return <ProviderSetup onReady={handleProviderReady} />;
+
+  const providerLabel = provider.provider === "ollama" ? "Local OpenAI" : "OpenAI API";
+
   return <main>
     <nav>
       <a className="brand" href="#top"><img className="brand-logo" src="/repo-tour-guide-logo.svg" alt="Repo Tour Guide" />repo tour <em>guide</em></a>
       <div className="nav-center"><a className="active" href="#tour">Tour</a><a href="#graphify">Graphify</a><a href="#files">Files</a><a href="#task">First task</a></div>
-      <div className="nav-actions"><button className="text-button" onClick={loadDemo}>View sample</button><button className="ghost" onClick={() => inputRef.current?.click()}><Icon>＋</Icon> Add repository{files.length > 0 && <span className="file-count-badge">{files.length}</span>}</button></div>
+      <div className="nav-actions"><button className="provider-switch" onClick={changeProvider}><span></span>{providerLabel}</button><button className="text-button" onClick={loadDemo}>View sample</button><button className="ghost" onClick={() => inputRef.current?.click()}><Icon>＋</Icon> Add repository{files.length > 0 && <span className="file-count-badge">{files.length}</span>}</button></div>
       <input ref={inputRef} className="visually-hidden" type="file" multiple webkitdirectory="" onChange={handleFiles} />
     </nav>
 
@@ -214,7 +367,8 @@ export function App() {
       <div className="hero-copy"><div><p className="repo-label">CURRENT REPOSITORY</p><h1 title={repoName}>{displayRepoName(repoName)}</h1><p className="subtitle">A calm, guided path from <strong>“Where do I start?”</strong> to a first meaningful contribution.</p></div>
         <div className="hero-actions"><button className="analyze" onClick={analyzeRepository} disabled={isAnalyzing}>{isAnalyzing ? "Making your guide…" : "Create a guide"} <span>→</span></button><button className="secondary-action" onClick={() => inputRef.current?.click()}>Choose another repo</button></div>
       </div>
-      <div className="notice-row"><p className="notice"><span className="status-dot"></span>{notice}</p><span className="privacy-note"><Icon>🔒</Icon>Your code is only read when you create a guide.</span></div>
+      <div className="hero-guide"><div><p className="kicker">HOW TO START</p><strong>Three steps. No codebase archaeology.</strong></div><ol><li><span>01</span><p><b>Add your repository</b><small>Choose or drop its source folder below.</small></p></li><li><span>02</span><p><b>Create the guide</b><small>{provider.provider === "ollama" ? "Local OpenAI reads the selected files." : "OpenAI analyzes the selected files through your API key."}</small></p></li><li><span>03</span><p><b>Follow the path</b><small>Start at the entry point and finish one safe task.</small></p></li></ol></div>
+      <div className="notice-row"><p className="notice"><span className="status-dot"></span>{notice}</p><span className="privacy-note"><Icon>🔒</Icon>{provider.provider === "ollama" ? "Local mode: code stays on this device." : "API mode: selected code is sent to OpenAI."}</span></div>
       <div className="journey" aria-label="Repository onboarding journey"><div className="journey-step complete"><span>01</span><div><b>Add a repository</b><small>{files.length} readable files ready</small></div></div><div className="journey-line"></div><div className={`journey-step ${isAnalyzing ? "active" : ""}`}><span>02</span><div><b>Get your bearings</b><small>{isAnalyzing ? "Reading the code…" : "Create a guide"}</small></div></div><div className="journey-line"></div><div className="journey-step"><span>03</span><div><b>Make a change</b><small>Start with one safe task</small></div></div></div>
       <div className="journey-progress" aria-hidden="true"><div className="journey-progress-fill" style={{ width: `${journeyPercent}%` }}></div></div>
       <button className={`dropzone ${isDragging ? "dragging" : ""}`} onClick={() => inputRef.current?.click()} onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }} onDragLeave={() => setIsDragging(false)} onDrop={handleDrop}><span className="drop-icon">+</span><span><b>Add a repository</b><small>Drop a folder here, or choose one from your computer</small></span><em>Source files only</em></button>

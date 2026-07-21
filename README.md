@@ -11,6 +11,7 @@
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![OpenAI](https://img.shields.io/badge/OpenAI-GPT-412991?logo=openai&logoColor=white)](https://openai.com)
+[![Ollama](https://img.shields.io/badge/Ollama-Local%20AI-000000?logo=ollama&logoColor=white)](https://ollama.com)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
 </div>
@@ -161,9 +162,10 @@ AI-generated beginner task containing:
 
 **AI**
 ![OpenAI](https://img.shields.io/badge/OpenAI-412991?logo=openai&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-gpt--oss-000000?logo=ollama&logoColor=white)
 
 **Utilities**
-`dotenv` · `cors`
+`dotenv`
 
 ---
 
@@ -208,30 +210,32 @@ cd tour-guide
 npm install
 ```
 
-**4. Create an environment file**
+**4. Optional: install Ollama for local mode**
+Download and open [Ollama](https://ollama.com/download). When local AI is selected, choose either `gpt-oss:20b` (14 GB, smallest) or `gpt-oss:120b` (65 GB). Repo Tour Guide downloads the selected model automatically if needed.
+
+**5. Optional: customize local model settings**
 ```env
-OPENAI_API_KEY=your_api_key
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=gpt-oss:20b
+OLLAMA_TIMEOUT_MS=300000
 ```
 
-**5. Run the backend**
-```bash
-npm run server
-```
+OpenAI API mode always uses `gpt-5.4-nano`. Do not put an API key in this file; keys entered in the setup screen are authenticated server-side and held only in memory.
 
-**6. Run the frontend**
+**6. Build and run the app**
 ```bash
-npm run dev
+npm start
 ```
 
 ---
 
 ## Usage
 
-1. Start the application.
-2. Upload a repository.
-3. Wait for analysis.
-4. Explore the Graphify visualization.
-5. Review AI-generated insights.
+1. Start the application and wait for the splash screen.
+2. Choose **OpenAI API** or **Local OpenAI**.
+3. For API mode, enter and authenticate an API key. For local mode, choose a 20B or 120B weight and let the app install it through Ollama.
+4. Upload a repository and create its guide.
+5. Explore the Graphify visualization and AI-generated insights.
 6. Begin with the recommended first contribution.
 
 ---
