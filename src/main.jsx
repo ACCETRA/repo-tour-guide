@@ -113,8 +113,8 @@ function ProviderSetup({ onReady }) {
       });
       const result = await readResult(response);
       if (!response.ok) throw new Error(result.error || "OpenAI authentication failed.");
+      onReady({ ...result, apiKey });
       setApiKey("");
-      onReady(result);
     } catch (connectionError) {
       setError(connectionError.message || "Unable to authenticate with OpenAI.");
     } finally {
@@ -146,6 +146,7 @@ function ProviderSetup({ onReady }) {
   }
 
   const localReady = status?.ollama?.available;
+  const hosted = Boolean(status?.hosted);
   const localModels = status?.ollama?.models || [
     { id: "gpt-oss:20b", label: "20B", size: "14 GB", memory: "16 GB memory", installed: false },
     { id: "gpt-oss:120b", label: "120B", size: "65 GB", memory: "80 GB GPU memory", installed: false }
@@ -176,16 +177,16 @@ function ProviderSetup({ onReady }) {
     </form>}
 
     {choice === "ollama" && <div className="provider-config local-config">
-      <div><p className="kicker">LOCAL OPENAI</p><h2>Choose a model weight</h2><p>Start with the smaller model for faster setup. Choose 120B only on a high-memory workstation.</p></div>
+      <div><p className="kicker">LOCAL OPENAI</p><h2>{hosted ? "Run locally for Ollama" : "Choose a model weight"}</h2><p>{hosted ? "A hosted Vercel app cannot connect to Ollama on your computer. Clone and run Repo Tour Guide locally to use this private mode." : "Start with the smaller model for faster setup. Choose 120B only on a high-memory workstation."}</p></div>
       <div className="local-status"><span className={localReady ? "ready" : "offline"}></span><div><strong>{localReady ? `Ollama ${status.ollama.version || "ready"}` : "Ollama not detected"}</strong><small>{modelReady ? `${localModel} is installed` : `${localModel} will be installed`}</small></div></div>
       <div className="weight-picker" role="radiogroup" aria-label="Local OpenAI model weight">
         {localModels.map((model, index) => <button type="button" role="radio" aria-checked={localModel === model.id} className={`weight-option ${localModel === model.id ? "selected" : ""}`} key={model.id} onClick={() => { setLocalModel(model.id); setError(""); }}>
           <span className="weight-rank">{index === 0 ? "SMALLEST" : "LARGEST"}</span><strong>{model.label}</strong><small>{model.size} download · {model.memory}</small>{model.installed && <em>Installed</em>}
         </button>)}
       </div>
-      <p className="weight-note">{modelReady ? `${selectedModel.label} is ready to use.` : `${selectedModel.id} will download through Ollama after you continue.`}</p>
-      {!localReady && <a className="ollama-link" href="https://ollama.com/download" target="_blank" rel="noreferrer">Install Ollama first ↗</a>}
-      <div className="config-actions"><button type="button" className="config-back" onClick={() => { setChoice(null); setError(""); }}>Back</button><button className="config-primary" onClick={connectLocal} disabled={busy}>{busy ? `Installing ${selectedModel.label}…` : modelReady ? `Use ${selectedModel.label} model` : `Install ${selectedModel.label} model`}</button></div>
+      <p className="weight-note">{hosted ? "Local mode remains available when this project is started with npm start." : modelReady ? `${selectedModel.label} is ready to use.` : `${selectedModel.id} will download through Ollama after you continue.`}</p>
+      {!hosted && !localReady && <a className="ollama-link" href="https://ollama.com/download" target="_blank" rel="noreferrer">Install Ollama first ↗</a>}
+      <div className="config-actions"><button type="button" className="config-back" onClick={() => { setChoice(null); setError(""); }}>Back</button><button className="config-primary" onClick={connectLocal} disabled={busy || hosted}>{hosted ? "Available in local app" : busy ? `Installing ${selectedModel.label}…` : modelReady ? `Use ${selectedModel.label} model` : `Install ${selectedModel.label} model`}</button></div>
     </div>}
 
     {error && <p className="provider-error" role="alert">{error}</p>}
@@ -275,7 +276,7 @@ export function App() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repoName, files: files.map(({ path, content }) => ({ path, content })) })
+        body: JSON.stringify({ repoName, files: files.map(({ path, content }) => ({ path, content })), provider })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);

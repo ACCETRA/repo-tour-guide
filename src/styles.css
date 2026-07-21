@@ -56,7 +56,7 @@ nav { display: flex; align-items: center; justify-content: space-between; height
 .splash-screen::before { position: absolute; width: 62vw; height: 62vw; border: 1px solid rgba(255,255,255,.06); border-radius: 50%; content: ""; }
 .splash-screen::after { position: absolute; width: 37vw; height: 37vw; border: 1px solid rgba(255,255,255,.07); border-radius: 50%; content: ""; }
 .splash-brand { position: relative; z-index: 2; text-align: center; animation: splash-rise .7s .12s ease both; }
-.splash-brand img { width: 58px; height: 58px; margin-bottom: 20px; filter: brightness(0) invert(1); }
+.splash-brand img { width: 58px; height: 58px; margin-bottom: 20px; border-radius: 14px; }
 .splash-brand p { margin-bottom: 3px; color: #abbab0; font: 500 10px "DM Mono", monospace; letter-spacing: .22em; }
 .splash-brand h1 { margin: 0; color: #f7f3e9; font: 600 76px/.9 "Newsreader", Georgia, serif; letter-spacing: -.06em; }
 .splash-brand > span { display: block; margin-top: 17px; color: #bcc6be; font-size: 12px; }

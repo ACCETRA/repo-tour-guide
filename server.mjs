@@ -14,6 +14,7 @@ const configuredOllamaModel = process.env.OLLAMA_MODEL || "gpt-oss:20b";
 const defaultOllamaModel = ollamaModelChoices.some((model) => model.id === configuredOllamaModel) ? configuredOllamaModel : "gpt-oss:20b";
 const ollamaTimeoutMs = Number(process.env.OLLAMA_TIMEOUT_MS) || 300000;
 const openAiModel = "gpt-5.4-nano";
+const isHosted = Boolean(process.env.VERCEL);
 const projectDirectory = path.dirname(fileURLToPath(import.meta.url));
 const buildDirectory = path.join(projectDirectory, "dist");
 let activeProvider = null;
@@ -139,8 +140,11 @@ async function getOllamaStatus(modelId = selectedOllamaModel) {
 }
 
 app.get("/api/providers/status", async (_request, response) => {
-  const ollama = await getOllamaStatus();
+  const ollama = isHosted
+    ? { available: false, version: null, modelInstalled: false, models: ollamaModelChoices.map((model) => ({ ...model, installed: false })) }
+    : await getOllamaStatus();
   return response.json({
+    hosted: isHosted,
     activeProvider,
     activeModel: activeProvider === "openai" ? openAiModel : activeProvider === "ollama" ? selectedOllamaModel : null,
     openai: { authenticated: Boolean(openAiApiKey), model: openAiModel },
@@ -173,6 +177,10 @@ app.post("/api/providers/openai", async (request, response) => {
 });
 
 app.post("/api/providers/ollama", async (request, response) => {
+  if (isHosted) {
+    return response.status(409).json({ error: "Local Ollama mode is available only when Repo Tour Guide is running on your computer." });
+  }
+
   const requestedModel = String(request.body?.model || defaultOllamaModel);
   if (!ollamaModelChoices.some((model) => model.id === requestedModel)) {
     return response.status(400).json({ error: "Choose one of the supported local OpenAI model sizes." });
@@ -221,24 +229,35 @@ app.post("/api/providers/reset", (_request, response) => {
 });
 
 app.post("/api/analyze", async (request, response) => {
-  const { repoName, files } = request.body;
+  const { repoName, files, provider: providerConfiguration } = request.body;
   if (!repoName || !Array.isArray(files) || files.length === 0) {
     return response.status(400).json({ error: "A repository name and at least one file are required." });
   }
 
-  if (!activeProvider) {
+  const analysisProvider = providerConfiguration?.provider || activeProvider;
+  const analysisApiKey = providerConfiguration?.apiKey || openAiApiKey;
+  const requestedLocalModel = providerConfiguration?.model || selectedOllamaModel;
+  const analysisLocalModel = ollamaModelChoices.some((model) => model.id === requestedLocalModel) ? requestedLocalModel : defaultOllamaModel;
+
+  if (!analysisProvider) {
     return response.status(409).json({ error: "Choose OpenAI API or local AI before creating a guide." });
+  }
+  if (analysisProvider === "openai" && String(analysisApiKey || "").length < 20) {
+    return response.status(401).json({ error: "Authenticate your OpenAI API key again before creating a guide." });
+  }
+  if (analysisProvider === "ollama" && isHosted) {
+    return response.status(409).json({ error: "Local Ollama analysis is available only in the locally running app." });
   }
 
   const inventory = buildInventory(files);
 
   try {
-    const apiResponse = activeProvider === "openai"
+    const apiResponse = analysisProvider === "openai"
       ? await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${openAiApiKey}`
+            Authorization: `Bearer ${analysisApiKey}`
           },
           signal: AbortSignal.timeout(120000),
           body: JSON.stringify({
@@ -258,9 +277,9 @@ app.post("/api/analyze", async (request, response) => {
           headers: { "Content-Type": "application/json" },
           signal: AbortSignal.timeout(ollamaTimeoutMs),
           body: JSON.stringify({
-            model: selectedOllamaModel,
+            model: analysisLocalModel,
             stream: false,
-            think: selectedOllamaModel.startsWith("gpt-oss") ? "low" : false,
+            think: analysisLocalModel.startsWith("gpt-oss") ? "low" : false,
             format: guideSchema,
             options: { temperature: 0 },
             messages: [
@@ -272,11 +291,11 @@ app.post("/api/analyze", async (request, response) => {
 
     const result = await jsonFrom(apiResponse);
     if (!apiResponse.ok) {
-      const providerError = activeProvider === "openai" ? result.error?.message : result.error;
-      return response.status(apiResponse.status).json({ error: providerError || `${activeProvider === "openai" ? "OpenAI" : "Local Ollama"} analysis failed.` });
+      const providerError = analysisProvider === "openai" ? result.error?.message : result.error;
+      return response.status(apiResponse.status).json({ error: providerError || `${analysisProvider === "openai" ? "OpenAI" : "Local Ollama"} analysis failed.` });
     }
 
-    const output = activeProvider === "openai"
+    const output = analysisProvider === "openai"
       ? result.output_text || result.output?.flatMap((item) => item.content || []).find((item) => item.type === "output_text")?.text
       : result.message?.content;
     if (!output) {
@@ -289,14 +308,14 @@ app.post("/api/analyze", async (request, response) => {
       return response.status(502).json({ error: "Ollama returned invalid structured output. Please try again." });
     }
     if (error?.name === "TimeoutError") {
-      const seconds = activeProvider === "openai" ? 120 : Math.round(ollamaTimeoutMs / 1000);
-      return response.status(504).json({ error: `${activeProvider === "openai" ? "OpenAI" : "Ollama"} did not finish within ${seconds} seconds.` });
+      const seconds = analysisProvider === "openai" ? 120 : Math.round(ollamaTimeoutMs / 1000);
+      return response.status(504).json({ error: `${analysisProvider === "openai" ? "OpenAI" : "Ollama"} did not finish within ${seconds} seconds.` });
     }
     const connectionFailed = error?.cause?.code === "ECONNREFUSED" || error?.cause?.code === "ECONNRESET";
     return response.status(500).json({
       error: connectionFailed
-        ? `${activeProvider === "openai" ? "OpenAI" : `Ollama at ${ollamaBaseUrl}`} is not reachable. Check the connection and try again.`
-        : error instanceof Error ? error.message : `Unable to generate the repo tour with ${activeProvider === "openai" ? "OpenAI" : "Ollama"}.`
+        ? `${analysisProvider === "openai" ? "OpenAI" : `Ollama at ${ollamaBaseUrl}`} is not reachable. Check the connection and try again.`
+        : error instanceof Error ? error.message : `Unable to generate the repo tour with ${analysisProvider === "openai" ? "OpenAI" : "Ollama"}.`
     });
   }
 });
@@ -307,4 +326,8 @@ app.use((request, response, next) => {
   return response.sendFile(path.join(buildDirectory, "index.html"));
 });
 
-app.listen(port, () => console.log(`Repo Tour Guide is running at http://localhost:${port}`));
+export default app;
+
+if (!isHosted) {
+  app.listen(port, () => console.log(`Repo Tour Guide is running at http://localhost:${port}`));
+}

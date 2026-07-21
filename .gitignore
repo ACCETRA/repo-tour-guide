@@ -118,3 +118,5 @@ Desktop.ini
 # ==========================================
 # public/uploads/
 # uploads/
+.vercel
+.env*
