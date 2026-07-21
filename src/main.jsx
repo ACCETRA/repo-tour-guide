@@ -67,6 +67,11 @@ function Icon({ children }) {
   return <span className="icon" aria-hidden="true">{children}</span>;
 }
 
+function displayRepoName(name) {
+  if (!name || name.length <= 42) return name;
+  return `${name.slice(0, 20)}…${name.slice(-18)}`;
+}
+
 function shortPath(path) {
   const segments = path.split("/");
   return segments.length > 2 ? `${segments.at(-2)}/${segments.at(-1)}` : path;
@@ -124,6 +129,7 @@ export function App() {
   const activeGuide = useMemo(() => guide.fileGuides.find((file) => file.path === activePath), [guide, activePath]);
   const mappedFiles = useMemo(() => new Set(guide.fileGuides.map((file) => file.path)).size, [guide]);
   const firstCommand = guide.runCommands[0] || "Check the README";
+  const journeyPercent = checkedCriteria.length > 0 ? 100 : isAnalyzing ? 55 : 30;
 
   function selectFile(path) {
     if (files.some((file) => file.path === path)) setActivePath(path);
@@ -199,17 +205,18 @@ export function App() {
     <nav>
       <a className="brand" href="#top"><img className="brand-logo" src="/repo-tour-guide-logo.svg" alt="Repo Tour Guide" />repo tour <em>guide</em></a>
       <div className="nav-center"><a className="active" href="#tour">Tour</a><a href="#graphify">Graphify</a><a href="#files">Files</a><a href="#task">First task</a></div>
-      <div className="nav-actions"><button className="text-button" onClick={loadDemo}>View sample</button><button className="ghost" onClick={() => inputRef.current?.click()}><Icon>＋</Icon> Add repository</button></div>
+      <div className="nav-actions"><button className="text-button" onClick={loadDemo}>View sample</button><button className="ghost" onClick={() => inputRef.current?.click()}><Icon>＋</Icon> Add repository{files.length > 0 && <span className="file-count-badge">{files.length}</span>}</button></div>
       <input ref={inputRef} className="visually-hidden" type="file" multiple webkitdirectory="" onChange={handleFiles} />
     </nav>
 
     <section className="hero" id="top">
       <div className="eyebrow"><span></span> A better way into unfamiliar code</div>
-      <div className="hero-copy"><div><p className="repo-label">CURRENT REPOSITORY</p><h1>{repoName}</h1><p className="subtitle">A calm, guided path from <strong>“Where do I start?”</strong> to a first meaningful contribution.</p></div>
+      <div className="hero-copy"><div><p className="repo-label">CURRENT REPOSITORY</p><h1 title={repoName}>{displayRepoName(repoName)}</h1><p className="subtitle">A calm, guided path from <strong>“Where do I start?”</strong> to a first meaningful contribution.</p></div>
         <div className="hero-actions"><button className="analyze" onClick={analyzeRepository} disabled={isAnalyzing}>{isAnalyzing ? "Making your guide…" : "Create a guide"} <span>→</span></button><button className="secondary-action" onClick={() => inputRef.current?.click()}>Choose another repo</button></div>
       </div>
-      <div className="notice-row"><p className="notice"><span className="status-dot"></span>{notice}</p><span className="privacy-note">Your code is only read when you create a guide.</span></div>
+      <div className="notice-row"><p className="notice"><span className="status-dot"></span>{notice}</p><span className="privacy-note"><Icon>🔒</Icon>Your code is only read when you create a guide.</span></div>
       <div className="journey" aria-label="Repository onboarding journey"><div className="journey-step complete"><span>01</span><div><b>Add a repository</b><small>{files.length} readable files ready</small></div></div><div className="journey-line"></div><div className={`journey-step ${isAnalyzing ? "active" : ""}`}><span>02</span><div><b>Get your bearings</b><small>{isAnalyzing ? "Reading the code…" : "Create a guide"}</small></div></div><div className="journey-line"></div><div className="journey-step"><span>03</span><div><b>Make a change</b><small>Start with one safe task</small></div></div></div>
+      <div className="journey-progress" aria-hidden="true"><div className="journey-progress-fill" style={{ width: `${journeyPercent}%` }}></div></div>
       <button className={`dropzone ${isDragging ? "dragging" : ""}`} onClick={() => inputRef.current?.click()} onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }} onDragLeave={() => setIsDragging(false)} onDrop={handleDrop}><span className="drop-icon">+</span><span><b>Add a repository</b><small>Drop a folder here, or choose one from your computer</small></span><em>Source files only</em></button>
     </section>
 
