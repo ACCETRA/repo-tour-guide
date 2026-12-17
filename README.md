@@ -197,7 +197,7 @@ You can switch providers at any time from the button in the top nav — it reset
 ## Project Structure
 
 ```text
-Hackathon-Build-week/
+repo-tour-guide/
 ├── src/
 │   ├── main.jsx        # Entire React app: splash, provider setup, dashboard, Graphify
 │   └── styles.css       # All styling
@@ -222,8 +222,8 @@ There's no separate `client/`/`server/` split — the frontend is a single-page 
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/ACCETRA/Hackathon-Build-week.git
-cd Hackathon-Build-week
+git clone https://github.com/ACCETRA/repo-tour-guide.git
+cd repo-tour-guide
 ```
 
 **2. Install dependencies**
@@ -348,5 +348,5 @@ Built during a hackathon to improve developer onboarding through AI-powered repo
 
 If this project helped you, consider giving it a star.
 
-[![GitHub stars](https://img.shields.io/github/stars/ACCETRA/Hackathon-Build-week?style=social)](https://github.com/ACCETRA/Hackathon-Build-week/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/ACCETRA/repo-tour-guide?style=social)](https://github.com/ACCETRA/repo-tour-guide/stargazers)
 </div>
